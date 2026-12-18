@@ -36,6 +36,9 @@ spack:
   modules:
     default:
       tcl:
+        include:
+        - access-test
+        - access-test-component
         projections:
           access-test: '{name}-another/{version}'
   view: true
@@ -46,3 +49,7 @@ spack:
       git: https://github.com/ACCESS-NRI/access-spack-packages.git
       tag: 2026.12.004
       destination: $env/package-repos/access-spack-packages
+    builtin:
+      git: https://github.com/ACCESS-NRI/upstream-spack-packages.git
+      tag: 2026.12.10
+      destination: $env/package-repos/spack-packages
