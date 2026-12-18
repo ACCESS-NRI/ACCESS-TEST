@@ -5,13 +5,59 @@ on:
       - created
       - edited
 jobs:
+  setup:
+    name: Setup
+    if: startsWith(github.event.comment.body, '!redeploy') && github.event.issue.pull_request
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      manifests: ${{ steps.manifests.outputs.all_changed_files }}
+      any-changed: ${{ steps.manifests.outputs.any_changed }}
+    steps:
+      # Check out the PR and give it the range explicitly, because issue_comment doesn't work.
+      - name: Get PR refs
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          gh pr view "$PR_NUMBER" --json baseRefName --jq '"base-ref=\(.baseRefName)"' >> "$GITHUB_OUTPUT"
+          gh pr view "$PR_NUMBER" --json headRefName --jq '"head-ref=\(.headRefName)"' >> "$GITHUB_OUTPUT"
+
+      - name: Checkout PR head
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.pr.outputs.head-ref }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Find merge base
+        id: merge-base
+        env:
+          BASE_REF: ${{ steps.pr.outputs.base-ref }}
+        run: echo "sha=$(git merge-base "origin/$BASE_REF" HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Find modified spack.yaml manifests
+        id: manifests
+        uses: tj-actions/changed-files@9426d40962ed5378910ee2e21d5f8c6fcbf2dd96 # v47.0.6
+        with:
+          base_sha: ${{ steps.merge-base.outputs.sha }}
+          sha: ${{ steps.pr.outputs.head-sha }}
+          files: '**/spack.yaml'
+          matrix: true
+
   redeploy:
     name: Redeploy
+    needs: setup
     if: startsWith(github.event.comment.body, '!redeploy') && github.event.issue.pull_request
-    uses: access-nri/build-cd/.github/workflows/ci.yml@v9
+    uses: access-nri/build-cd/.github/workflows/ci.yml@test-v10
     with:
       model: ${{ vars.NAME }}
-      spack-manifest-schema-version: 3-0-0
+      spack-manifest-schema-version: 4-0-0
+      spack-manifest-draft-schema-version: 2-0-0
     permissions:
       pull-requests: write
       contents: write
@@ -20,9 +66,7 @@ jobs:
   bump:
     name: Bump
     if: startsWith(github.event.comment.body, '!bump') && github.event.issue.pull_request
-    uses: access-nri/build-cd/.github/workflows/ci-comment.yml@v9
-    with:
-      model: ${{ vars.NAME }}
+    uses: access-nri/build-cd/.github/workflows/ci-command-bump.yml@test-v10
     permissions:
       pull-requests: write
       contents: write
@@ -30,7 +74,7 @@ jobs:
   configs:
     name: Configs
     if: startsWith(github.event.comment.body, '!update-configs') && github.event.issue.pull_request
-    uses: access-nri/build-cd/.github/workflows/ci-command-configs.yml@v9
+    uses: access-nri/build-cd/.github/workflows/ci-command-configs.yml@test-v10
     with:
       auto-configs-pr-schema-version: 1-0-0
     permissions:
