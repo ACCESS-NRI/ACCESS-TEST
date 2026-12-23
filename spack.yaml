@@ -11,7 +11,7 @@ spack:
   - _spack-version: ['1.1']
   # Release database provenance information - packages for inclusion into the database, and packages just for injection into the modules
   - _provenance: [access-test-component]
-  - _injection: [openmpi]
+  - _injection: []
   specs:
   - access-test
   packages:
@@ -36,6 +36,12 @@ spack:
   view: true
   concretizer:
     unify: true
+  modules:
+    default:
+      tcl:
+        include:
+        - access-test
+        - access-test-component
   repos:
     access_spack_packages:
       git: https://github.com/ACCESS-NRI/access-spack-packages.git
